@@ -1,66 +1,31 @@
-# cs-market-monitor
+# CS2 Market Desk · 公开版
 
-[![CI](https://github.com/m0shy/cs-market-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/m0shy/cs-market-monitor/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+一个面向 CS2 饰品市场研究的静态工作台。公开版只包含界面、研究设计与方案，以及演示交互所需的合成样本。它不是实时行情工具。
 
-[简体中文](README.md) · [English](README_ENG.md)
+## 预览
 
-CS2 饰品市场的数据工程框架：采集调度、时序存储、指标计算、可视化仪表盘。为**单机长期无人值守运行**设计——自研 supervisor 支持任务分片（lane）、租约、安静时段、心跳与崩溃恢复。
+克隆仓库，或在 GitHub 上选择 **Code → Download ZIP** 并解压。用现代浏览器打开本地的 [`index.html`](index.html)。无需安装依赖、启动服务、登录或联网；不需要数据库和密钥。
 
-> **开源版边界说明**：本仓库只发布框架层。所有针对具体站点的采集适配器（API / 页面 / WebSocket 抓取）与代理配置出于合规考虑已移除，保留同名桩模块（调用即抛 `NotImplementedError`，见 `src/csgo_monitor/` 下 `siteb_*.py`、`sitea_api.py`、`browser.py`、`page_harvest.py` 的文件头说明）。仓库**不含任何采集数据**、密钥与代理配置。
+- **分析工作台**：切换 7、30 或 90 日观察窗，比较虚构双指数和样本覆盖。
+- **固定样本池**：按名称、品类和观测状态筛选，区分双边报价、仅有卖价和缺测。
+- **T+7 情景测算**：用假设的报价、费率、时间和成本计算回本阈值及情景净额。
+- **设计与方案**：参见 [设计文档](docs/design.md)。
 
-## 这套框架实际跑过什么
+所有数值均为合成或手工输入，单位 `U` 是虚构单位。报价不是成交，情景结果不构成投资建议。
 
-在作者的机器上以这套框架完成了长期采集运行，规模供参考（数据本身不随仓库发布）：
+## 发布边界
 
-- 17.3 万个饰品条目、**2.22 亿个时序数据点**、224 万条原始响应
-- 覆盖 16 个价格平台的 K 线 / 挂单 / 成交 / 流通盘
-- SQLite 单库长期运行，含 WAL、pit 快照、对账（reconcile）与恢复（recover）机制
+当前版本不包含爬虫、第三方 API 接入、服务端接口、认证和代理配置、实盘数据、数据库、日志或内部运维脚本。页面资源全部随源码提供，不依赖远程资源，浏览器策略禁止页面发起数据连接（`connect-src 'none'`）。内部工程与其 Git 历史不随本版本发布；此仓库此前已公开的提交和标签仍可在 GitHub 历史中查看。
 
-> 条目口径说明：17.3 万为 16 个平台归并存储后的饰品条目总量（含跨平台重复）；`src/csgo_monitor/supervisor.py` 注释中的"约 4.4 万"为 行情站B 单站目录条目数，两者口径不同。
+维护者在本目录运行以下检查（Node.js 22 或以上，无需安装 npm 包）：
 
-## 架构
-
-```
-supervisor            # lane 分片 / 租约 / 安静时段 / 心跳 / 恢复
-   │
-adapters (stubbed)    # 站点适配器——开源版为桩，保留接口边界
-   │
-normalize / ingest / cross_validate / incremental
-   │
-storage               # SQLite：时序点表、K线、排行快照、大盘指数
-   │
-features / indicators / fees / skin_indicators / sentiment_cycle
-   │
-web                   # FastAPI + Jinja2 + ECharts 仪表盘（:8800）
+```sh
+node --test tests/demo.test.cjs
+node tools/check-release.mjs
 ```
 
-## 快速开始
+发布前运行 `node tools/check-release.mjs --publish`。`node tools/check-release.mjs --publish --list` 列出允许发布的文件；维护时只从独立公开版目录提交，不将内部工程或其历史带入本仓库。
 
-```bash
-pip install -e .
-cp config.example.yaml config.yaml    # 按注释填入你自己的数据源配置
-python -m csgo_monitor --help         # CLI：采集调度 / 导出 / 对账 / 报告
-python -m csgo_monitor web            # 仪表盘 http://127.0.0.1:8800
-pytest tests/                         # 99 passed, 2 skipped（跳过项与开源版移除的站点适配器耦合）
-```
+## 授权
 
-## 目录导览
-
-| 路径 | 内容 |
-|---|---|
-| `src/csgo_monitor/supervisor.py` | 调度核心：lane、租约、安静时段 |
-| `src/csgo_monitor/storage.py` | SQLite 存储层 |
-| `src/csgo_monitor/features.py` `indicators.py` `fees.py` | 指标与费用计算 |
-| `src/csgo_monitor/cli.py` | 1800+ 行统一 CLI |
-| `web/` | FastAPI + ECharts 仪表盘（routes / templates / static） |
-| `tools/` | 离线研究脚本（指标相关性矩阵等） |
-| `tests/` | 9 个测试文件（核心、特性、费用、HTTP、对账等） |
-| `docs/cs-market-indicators-v2.md` | 指标体系设计文档 |
-| `docs/web-renovation.md` | Web 工作台改造说明 |
-| `docs/security.md` | 采集侧安全加固记录（已脱敏） |
-
-## License
-
-MIT
+项目源码和设计文档沿用仓库的 [MIT 许可证](LICENSE)。Lucide 图标及其授权见 [第三方声明](THIRD_PARTY_NOTICES.md)。
